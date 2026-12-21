@@ -1,4 +1,39 @@
 # clip-kamai
+
+## क्लिपकमाई चलाने का तरीका
+
+यह परीक्षण ऐप `public/index.html` से चलता है। `server.js` Express सर्वर और `/api/chat` AI चैट API देता है। असली भुगतान चालू नहीं है।
+
+### लोकल रन
+
+1. `npm install` चलाएँ।
+2. `OPENAI_API_KEY` environment variable में OpenAI API key सेट करें (चैट के लिए)।
+3. `npm start` चलाएँ और `http://localhost:3000` खोलें।
+
+### Firebase सेटअप
+
+`public/index.html` में `config` object में अपने Firebase project's `apiKey`, `authDomain`, `projectId`, और `appId` भरें। Firebase Authentication में Email/Password और Google sign-in चालू करें, Firestore database बनाएँ, और अपने स्थानीय या Render domain को Authentication के Authorized domains में जोड़ें।
+
+### Render पर डिप्लॉय
+
+GitHub repository को Render में **New > Web Service** से जोड़ें। Build command `npm install` और Start command `npm start` रखें। Render के Environment में `OPENAI_API_KEY` सेट करें। ऐप में वीडियो दिखाने के लिए `public/clip1.mp4` और `public/clip2.mp4` जोड़ें।
+
+**महत्वपूर्ण:** वीडियो देखने का इनाम और बैलेंस ब्राउज़र से Firestore में लिखा जाता है। इसे भरोसेमंद भुगतान या वास्तविक धन के लिए इस्तेमाल न करें; इसके लिए सर्वर-साइड सत्यापन और सुरक्षित भुगतान प्रणाली आवश्यक है।
+
+मूल परीक्षण प्रोटोटाइप का HTML नीचे रखा गया है; डिप्लॉयमेंट के लिए ऊपर बताया गया `public/index.html` उपयोग करें।
+
+## Android app shell
+
+Android package बनाने के लिए Node dependencies install करें:
+
+```bash
+npm install
+npm run android:add
+npm run android:sync
+npm run android:open
+```
+
+Android Studio में project open होने के बाद Gradle sync करें और **Build > Build APK(s)** से APK बनाएं। यह shell फिलहाल `public/` की वेब फाइलें bundle करता है। चैट API के लिए deployed server URL जोड़ने की ज़रूरत होगी; Firebase config भी Android app में भरना होगा।
 <!DOCTYPE html>
 <html lang="hi">
 <head>

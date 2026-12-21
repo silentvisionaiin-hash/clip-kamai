@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f5c4d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>क्लिपकमाई</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#eef5f2;color:#14231f;padding-bottom:80px}
+header{background:#0f5c4d;color:#fff;padding:16px;font-size:1.4rem;font-weight:700}
+.page{display:none;padding:16px;max-width:520px;margin:auto}
+.page.on{display:block}
+video{width:100%;background:#000}
+input,.page button{box-sizing:border-box;width:100%;padding:12px;margin:5px 0;font-size:1rem}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff}
+nav button{flex:1;padding:16px 2px;border:0;background:none;font-size:.85rem}
+#msg{position:sticky;top:0;background:#fff3c4;text-align:center;margin:0;z-index:1}
+#chatLog{white-space:pre-wrap;line-height:1.5}
+</style>
+</head>
+<body>
+<header>क्लिपकमाई</header>
+<p id="msg"></p>
+
+<section id="home" class="page on"></section>
+<section id="wallet" class="page">
+  <h2>वॉलेट</h2>
+  <p>बैलेंस: ₹<span id="bal">0.00</span></p>
+  <p>देखे गए वीडियो: <span id="cnt">0</span></p>
+</section>
+<section id="withdraw" class="page">
+  <h2>निकासी (कम से कम ₹50)</h2>
+  <input id="upi" placeholder="यूपीआई आईडी">
+  <button id="wd">निकासी माँगें</button>
+</section>
+<section id="chat" class="page">
+  <h2>एआई मदद</h2>
+  <div id="chatLog"></div>
+  <input id="q" placeholder="सवाल लिखो" maxlength="1000">
+  <button id="ask">भेजो</button>
+</section>
+<section id="account" class="page">
+  <h2>खाता</h2>
+  <p id="who">लॉगिन नहीं है</p>
+  <input id="email" type="email" placeholder="ईमेल">
+  <input id="pass" type="password" placeholder="पासवर्ड (कम से कम 6 अक्षर)">
+  <button id="login">लॉगिन</button>
+  <button id="signup">नया खाता बनाएँ</button>
+  <button id="reset">पासवर्ड भूल गए</button>
+  <button id="google">गूगल से लॉगिन</button>
+  <button id="logout">लॉगआउट</button>
+</section>
+<section id="about" class="page">
+  <h2>हमारे बारे में</h2>
+  <p>ऐप अभी टेस्टिंग में है। असली भुगतान चालू नहीं है।</p>
+</section>
+
+<nav>
+  <button data-p="home">होम</button>
+  <button data-p="wallet">वॉलेट</button>
+  <button data-p="withdraw">निकासी</button>
+  <button data-p="chat">चैट</button>
+  <button data-p="account">खाता</button>
+  <button data-p="about">बारे में</button>
+</nav>
+
+<script type="module">
+// फायरबेस की अपनी जानकारी यहाँ भरो
+const config = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: ""
+};
+const VIDEOS = ["clip1.mp4", "clip2.mp4"];
+const $ = id => document.getElementById(id);
+const say = t => $("msg").textContent = t;
+let user = null, data = { paise: 0, seen: [] };
+let A, F, auth, db;
+
+function show() {
+  $("bal").textContent = (data.paise / 100).toFixed(2);
+  $("cnt").textContent = data.seen.length;
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === b.dataset.p));
+  document.querySelectorAll("video").forEach(v => v.pause());
+});
+
+VIDEOS.forEach(src => {
+  const v = document.createElement("video");
+  v.src = src; v.controls = true; v.playsInline = true;
+  $("home").append(v);
+  let seen = 0, last = 0;
+  v.onplay = () => last = Date.now();
+  v.onratechange = () => { if (v.playbackRate !== 1) v.playbackRate = 1; };
+  v.onseeking = () => { if (v.currentTime > seen + 0.5) v.currentTime = seen; };
+  v.ontimeupdate = () => {
+    const gap = (Date.now() - last) / 1000;
+    last = Date.now();
+    if (!v.seeking && v.currentTime <= seen + gap + 0.75)
+      seen = Math.max(seen, v.currentTime);
+  };
+  v.onended = async () => {
+    if (!user) return say("इनाम के लिए पहले लॉगिन करें।");
+    if (data.seen.includes(src)) return say("इस वीडियो का इनाम मिल चुका है।");
+    if (seen < v.duration - 1.5) return say("वीडियो पूरा देखें।");
+    const next = { paise: data.paise + 10, seen: [...data.seen, src] };
+    try {
+      await F.setDoc(F.doc(db, "users", user.uid), next, { merge: true });
+      data = next; show(); say("10 पैसे जुड़ गए!");
+    } catch (e) { say(e.message); }
+  };
+});
+
+async function start() {
+  if (!config.apiKey) return say("लॉगिन के लिए फायरबेस की जानकारी भरनी बाकी है।");
+  const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const app = (await import(base + "firebase-app.js")).initializeApp(config);
+  A = await import(base + "firebase-auth.js");
+  F = await import(base + "firebase-firestore.js");
+  auth = A.getAuth(app);
+  db = F.getFirestore(app);
+
+  A.onAuthStateChanged(auth, async u => {
+    user = null; data = { paise: 0, seen: [] };
+    $("who").textContent = u ? u.email : "लॉगिन नहीं है";
+    if (u) {
+      try {
+        const ref = F.doc(db, "users", u.uid);
+        const snap = await F.getDoc(ref);
+        if (snap.exists()) data = snap.data();
+        else await F.setDoc(ref, { ...data, email: u.email });
+        user = u; say("");
+      } catch (e) { say(e.message); }
+    }
+    show();
+  });
+
+  const run = fn => async () => {
+    try { await fn(); } catch (e) { say(e.message); }
+  };
+  const em = () => $("email").value.trim();
+  $("login").onclick = run(() => A.signInWithEmailAndPassword(auth, em(), $("pass").value));
+  $("signup").onclick = run(() => A.createUserWithEmailAndPassword(auth, em(), $("pass").value));
+  $("reset").onclick = run(async () => {
+    await A.sendPasswordResetEmail(auth, em());
+    say("खाता होगा तो ईमेल पर लिंक आएगा।");
+  });
+  $("google").onclick = run(() => A.signInWithPopup(auth, new A.GoogleAuthProvider()));
+  $("logout").onclick = run(() => A.signOut(auth));
+  $("wd").onclick = run(async () => {
+    const upi = $("upi").value.trim();
+    if (!user) return say("पहले लॉगिन करें।");
+    if (data.paise < 5000) return say("अभी ₹50 पूरे नहीं हुए।");
+    if (!upi.includes("@")) return say("सही यूपीआई आईडी डालें।");
+    const batch = F.writeBatch(db);
+    batch.set(F.doc(F.collection(db, "requests")),
+      { uid: user.uid, upi, paise: data.paise, time: F.serverTimestamp() });
+    batch.update(F.doc(db, "users", user.uid), { paise: 0 });
+    await batch.commit();
+    data.paise = 0; show(); say("रिक्वेस्ट दर्ज हो गई।");
+  });
+}
+
+// एआई चैट
+let chat = [];
+$("ask").onclick = async () => {
+  const text = $("q").value.trim();
+  if (!text) return;
+  $("ask").disabled = true;
+  const next = [...chat, { role: "user", content: text }].slice(-19);
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: next })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    chat = [...next, { role: "assistant", content: j.reply }];
+    $("chatLog").textContent += "आप: " + text + "\nएआई: " + j.reply + "\n\n";
+    $("q").value = "";
+  } catch (e) { say("चैट नहीं चली: " + e.message); }
+  $("ask").disabled = false;
+};
+
+start().catch(e => say(e.message));
+show();
+</script>
+</body>
+</html>

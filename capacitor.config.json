@@ -1,0 +1,6 @@
+{
+  "appId": "com.clipkamai.app",
+  "appName": "क्लिपकमाई",
+  "webDir": "public",
+  "bundledWebRuntime": false
+}

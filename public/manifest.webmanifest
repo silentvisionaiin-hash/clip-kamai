@@ -1,0 +1,19 @@
+{
+  "name": "क्लिपकमाई",
+  "short_name": "क्लिपकमाई",
+  "description": "क्लिपकमाई परीक्षण ऐप",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eef5f2",
+  "theme_color": "#0f5c4d",
+  "lang": "hi",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
